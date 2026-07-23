@@ -1,0 +1,6 @@
+{
+  "name": "Bank Database Design System",
+  "description": "Comprehensive Banking Database Design project including ER analysis, 3NF logical schema, T-SQL implementation, SQL query runner, and Python ORM integration.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
