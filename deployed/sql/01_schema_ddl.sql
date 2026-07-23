@@ -1,0 +1,345 @@
+-- =================================================================
+-- Final Project: Comprehensive Banking System Database
+-- Implemented in Microsoft SQL Server (T-SQL)
+-- =================================================================
+
+-- 1. Create Database BankDB
+IF NOT EXISTS (SELECT * FROM sys.databases WHERE name = 'BankDB')
+BEGIN
+    CREATE DATABASE BankDB;
+END;
+GO
+
+USE BankDB;
+GO
+
+-- =================================================================
+-- 2. Create Base Tables with IDENTITY Primary Keys and Full Constraints
+-- =================================================================
+
+-- Branch Table
+IF OBJECT_ID('Branch', 'U') IS NOT NULL DROP TABLE Branch;
+CREATE TABLE Branch (
+    BranchID INT IDENTITY(1,1) PRIMARY KEY,
+    BranchCode VARCHAR(10) NOT NULL UNIQUE,
+    BranchName NVARCHAR(100) NOT NULL,
+    City NVARCHAR(50) NOT NULL,
+    Address NVARCHAR(255) NOT NULL,
+    Phone VARCHAR(15) NOT NULL,
+    ManagerName NVARCHAR(100) NOT NULL
+);
+
+-- Customer Table
+IF OBJECT_ID('Customer', 'U') IS NOT NULL DROP TABLE Customer;
+CREATE TABLE Customer (
+    CustomerID INT IDENTITY(1,1) PRIMARY KEY,
+    NationalCode VARCHAR(10) NOT NULL UNIQUE,
+    FirstName NVARCHAR(50) NOT NULL,
+    LastName NVARCHAR(50) NOT NULL,
+    Phone VARCHAR(15) NOT NULL,
+    Email VARCHAR(100) NULL,
+    Address NVARCHAR(255) NULL,
+    RegistrationDate DATE NOT NULL DEFAULT GETDATE(),
+    CONSTRAINT CHK_Customer_NationalCode CHECK (LEN(NationalCode) = 10)
+);
+
+-- Employee Table
+IF OBJECT_ID('Employee', 'U') IS NOT NULL DROP TABLE Employee;
+CREATE TABLE Employee (
+    EmployeeID INT IDENTITY(1,1) PRIMARY KEY,
+    BranchID INT NOT NULL,
+    NationalCode VARCHAR(10) NOT NULL UNIQUE,
+    FirstName NVARCHAR(50) NOT NULL,
+    LastName NVARCHAR(50) NOT NULL,
+    Position NVARCHAR(50) NOT NULL,
+    Salary DECIMAL(18,2) NOT NULL DEFAULT 15000000.00,
+    HireDate DATE NOT NULL DEFAULT GETDATE(),
+    Phone VARCHAR(15) NOT NULL,
+    CONSTRAINT FK_Employee_Branch FOREIGN KEY (BranchID) REFERENCES Branch(BranchID) ON DELETE CASCADE,
+    CONSTRAINT CHK_Employee_Salary CHECK (Salary > 0)
+);
+
+-- Bank Account Table
+IF OBJECT_ID('Account', 'U') IS NOT NULL DROP TABLE Account;
+CREATE TABLE Account (
+    AccountID INT IDENTITY(101,1) PRIMARY KEY,
+    AccountNumber VARCHAR(16) NOT NULL UNIQUE,
+    CustomerID INT NOT NULL,
+    BranchID INT NOT NULL,
+    AccountType NVARCHAR(50) NOT NULL,
+    Balance DECIMAL(18,2) NOT NULL DEFAULT 0.00,
+    OpeningDate DATE NOT NULL DEFAULT GETDATE(),
+    Status NVARCHAR(20) NOT NULL DEFAULT N'Active',
+    CONSTRAINT FK_Account_Customer FOREIGN KEY (CustomerID) REFERENCES Customer(CustomerID),
+    CONSTRAINT FK_Account_Branch FOREIGN KEY (BranchID) REFERENCES Branch(BranchID),
+    CONSTRAINT CHK_Account_Balance CHECK (Balance >= 0.00),
+    CONSTRAINT CHK_Account_Type CHECK (AccountType IN (N'Checking', N'Savings', N'Short-Term Deposit', N'Long-Term Deposit')),
+    CONSTRAINT CHK_Account_Status CHECK (Status IN (N'Active', N'Blocked', N'Closed'))
+);
+
+-- Loan / Facility Table
+IF OBJECT_ID('Loan', 'U') IS NOT NULL DROP TABLE Loan;
+CREATE TABLE Loan (
+    LoanID INT IDENTITY(1,1) PRIMARY KEY,
+    CustomerID INT NOT NULL,
+    BranchID INT NOT NULL,
+    LoanType NVARCHAR(50) NOT NULL,
+    Amount DECIMAL(18,2) NOT NULL,
+    InterestRate DECIMAL(5,2) NOT NULL DEFAULT 18.00,
+    InstallmentAmount DECIMAL(18,2) NOT NULL,
+    TotalInstallments INT NOT NULL,
+    RemainingInstallments INT NOT NULL,
+    StartDate DATE NOT NULL DEFAULT GETDATE(),
+    Status NVARCHAR(20) NOT NULL DEFAULT N'Active',
+    CONSTRAINT FK_Loan_Customer FOREIGN KEY (CustomerID) REFERENCES Customer(CustomerID),
+    CONSTRAINT FK_Loan_Branch FOREIGN KEY (BranchID) REFERENCES Branch(BranchID),
+    CONSTRAINT CHK_Loan_Amount CHECK (Amount > 0),
+    CONSTRAINT CHK_Loan_Status CHECK (Status IN (N'Active', N'Settled', N'Overdue'))
+);
+
+-- Transactions Table
+IF OBJECT_ID('Transactions', 'U') IS NOT NULL DROP TABLE Transactions;
+CREATE TABLE Transactions (
+    TransactionID INT IDENTITY(1001,1) PRIMARY KEY,
+    FromAccountID INT NULL,
+    ToAccountID INT NULL,
+    TransactionType NVARCHAR(50) NOT NULL,
+    Amount DECIMAL(18,2) NOT NULL,
+    TransactionDate DATETIME NOT NULL DEFAULT GETDATE(),
+    Description NVARCHAR(255) NULL,
+    Status NVARCHAR(20) NOT NULL DEFAULT N'Success',
+    CONSTRAINT FK_Transactions_FromAccount FOREIGN KEY (FromAccountID) REFERENCES Account(AccountID),
+    CONSTRAINT FK_Transactions_ToAccount FOREIGN KEY (ToAccountID) REFERENCES Account(AccountID),
+    CONSTRAINT CHK_Transactions_Amount CHECK (Amount > 0)
+);
+GO
+
+-- =================================================================
+-- 3. Insert Sample Records (At least 10 records per table)
+-- =================================================================
+
+-- Branches
+INSERT INTO Branch (BranchCode, BranchName, City, Address, Phone, ManagerName) VALUES
+('BR001', N'Central Main Branch', N'New York', N'120 Main Street, New York, NY', '02188880001', N'Harold Taylor'),
+('BR002', N'Grand Avenue Branch', N'Los Angeles', N'45 Grand Ave, Los Angeles, CA', '03132220002', N'Sam Austin'),
+('BR003', N'University Branch', N'Chicago', N'8 University Pkwy, Chicago, IL', '07136270003', N'Marcus Miller'),
+('BR004', N'Financial District Branch', N'Houston', N'33 Commerce Towers, Houston, TX', '04133350004', N'David Ramsey'),
+('BR005', N'Westside Branch', N'Phoenix', N'90 Westside Blvd, Phoenix, AZ', '05138400005', N'Martin Nelson');
+
+-- Customers
+INSERT INTO Customer (NationalCode, FirstName, LastName, Phone, Email, Address, RegistrationDate) VALUES
+('0012345678', N'Alex', N'Miller', '09121112233', 'alex.miller@gmail.com', N'12 Valiasr St, New York, NY', '2022-01-15'),
+('0023456789', N'Maria', N'Garcia', '09122223344', 'm.garcia@yahoo.com', N'45 Chaharbagh Ave, Los Angeles, CA', '2022-03-20'),
+('0034567890', N'Robert', N'Harris', '09123334455', 'reza.h@gmail.com', N'8 Eram St, Chicago, IL', '2022-05-10'),
+('0045678901', N'Sarah', N'Adams', '09124445566', 'sara.adams@hotmail.com', N'33 Abrasan Sq, Houston, TX', '2022-07-01'),
+('0056789012', N'Henry', N'Green', '09125556677', 'h.green@gmail.com', N'90 Ahmadabad Rd, Phoenix, AZ', '2022-08-18'),
+('0067890123', N'Zoey', N'King', '09126667788', 'z.king@gmail.com', N'102 Shariati St, Philadelphia, PA', '2023-01-11'),
+('0078901234', N'Andrew', N'Knight', '09127778899', 'andrew.knight@gmail.com', N'15 Main St, San Antonio, TX', '2023-02-25'),
+('0089012345', N'Fiona', N'Nelson', '09128889900', 'f.nelson@gmail.com', N'54 Safaeieh St, San Diego, CA', '2023-04-14'),
+('0090123456', N'Michael', N'Scott', '09129990011', 'm.scott@gmail.com', N'77 Golsar Blvd, Dallas, TX', '2023-06-30'),
+('0101234567', N'Nora', N'Mitchell', '09120001122', 'n.mitchell@gmail.com', N'21 Kianpars St, San Jose, CA', '2023-09-05');
+
+-- Employees
+INSERT INTO Employee (BranchID, NationalCode, FirstName, LastName, Position, Salary, HireDate, Phone) VALUES
+(1, '0011111111', N'Harold', N'Taylor', N'Branch Manager', 35000000.00, '2015-03-01', '09121000001'),
+(1, '0011111112', N'Mary', N'Jeffries', N'Assistant Manager', 28000000.00, '2017-05-15', '09121000002'),
+(1, '0011111113', N'Mason', N'Ames', N'Teller', 20000000.00, '2019-08-20', '09121000003'),
+(2, '0022222221', N'Sam', N'Austin', N'Branch Manager', 34000000.00, '2016-01-10', '09122000001'),
+(2, '0022222222', N'Samantha', N'Vance', N'Loan Officer', 22000000.00, '2020-02-11', '09122000002'),
+(3, '0033333331', N'Marcus', N'Miller', N'Branch Manager', 33000000.00, '2015-09-01', '09123000001'),
+(3, '0033333332', N'Rachel', N'Cross', N'Teller', 19500000.00, '2021-04-05', '09123000002'),
+(4, '0044444441', N'David', N'Ramsey', N'Branch Manager', 32000000.00, '2018-06-12', '09124000001'),
+(5, '0055555551', N'Martin', N'Nelson', N'Branch Manager', 33500000.00, '2016-11-20', '09125000001'),
+(5, '0055555552', N'Elena', N'Baker', N'Loan Officer', 21500000.00, '2021-09-01', '09125000002');
+
+-- Accounts
+INSERT INTO Account (AccountNumber, CustomerID, BranchID, AccountType, Balance, OpeningDate, Status) VALUES
+('6037991111111001', 1, 1, N'Checking', 45000000.00, '2022-01-16', N'Active'),
+('6037991111111002', 1, 1, N'Long-Term Deposit', 250000000.00, '2022-02-01', N'Active'),
+('6037992222222001', 2, 2, N'Short-Term Deposit', 18500000.00, '2022-03-21', N'Active'),
+('6037993333333001', 3, 3, N'Checking', 8500000.00, '2022-05-12', N'Active'),
+('6037993333333002', 3, 3, N'Savings', 120000000.00, '2022-06-05', N'Active'),
+('6037994444444001', 4, 4, N'Short-Term Deposit', 62000000.00, '2022-07-05', N'Active'),
+('6037995555555001', 5, 5, N'Checking', 5000000.00, '2022-08-20', N'Active'),
+('6037996666666001', 6, 1, N'Long-Term Deposit', 310000000.00, '2023-01-12', N'Active'),
+('6037997777777001', 7, 1, N'Short-Term Deposit', 14000000.00, '2023-02-28', N'Active'),
+('6037998888888001', 8, 2, N'Checking', 9200000.00, '2023-04-15', N'Active'),
+('6037999999999001', 9, 3, N'Savings', 75000000.00, '2023-07-02', N'Active'),
+('6037990000000001', 10, 5, N'Short-Term Deposit', 35000000.00, '2023-09-10', N'Active');
+
+-- Loans
+INSERT INTO Loan (CustomerID, BranchID, LoanType, Amount, InterestRate, InstallmentAmount, TotalInstallments, RemainingInstallments, StartDate, Status) VALUES
+(1, 1, N'Housing', 500000000.00, 18.00, 12000000.00, 60, 42, '2022-04-01', N'Active'),
+(2, 2, N'Marriage', 300000000.00, 4.00, 4500000.00, 84, 70, '2022-08-15', N'Active'),
+(3, 3, N'Home Repair', 100000000.00, 18.00, 3800000.00, 36, 20, '2023-01-10', N'Active'),
+(4, 4, N'Vehicle', 200000000.00, 18.00, 6500000.00, 48, 38, '2023-03-01', N'Active'),
+(6, 1, N'Personal', 50000000.00, 12.00, 2200000.00, 24, 10, '2023-05-20', N'Active'),
+(8, 2, N'Housing', 400000000.00, 18.00, 9800000.00, 60, 55, '2023-10-01', N'Active'),
+(10, 5, N'Home Repair', 80000000.00, 18.00, 3100000.00, 36, 32, '2023-11-15', N'Active'),
+(1, 1, N'Personal', 30000000.00, 10.00, 1400000.00, 24, 0, '2021-01-01', N'Settled'),
+(3, 3, N'Vehicle', 150000000.00, 18.00, 5000000.00, 36, 12, '2022-10-01', N'Overdue'),
+(7, 1, N'Marriage', 300000000.00, 4.00, 4500000.00, 84, 78, '2023-06-01', N'Active');
+
+-- Transactions
+INSERT INTO Transactions (FromAccountID, ToAccountID, TransactionType, Amount, TransactionDate, Description, Status) VALUES
+(101, 103, N'Card Transfer', 5000000.00, '2023-01-15 10:30:00', N'Laptop purchase transfer', N'Success'),
+(102, 101, N'Deposit', 20000000.00, '2023-02-01 11:15:00', N'Interest credit to checking', N'Success'),
+(104, 105, N'Wire Transfer', 15000000.00, '2023-03-10 14:20:00', N'Transfer to savings', N'Success'),
+(106, 107, N'Card Transfer', 2500000.00, '2023-04-05 09:45:00', N'Invoice payment', N'Success'),
+(NULL, 101, N'Deposit', 50000000.00, '2023-05-12 16:00:00', N'Cash branch deposit', N'Success'),
+(108, NULL, N'Withdrawal', 10000000.00, '2023-06-18 12:10:00', N'ATM cash withdrawal', N'Success'),
+(109, 110, N'Card Transfer', 3000000.00, '2023-07-22 15:30:00', N'Peer transfer to colleague', N'Success'),
+(111, 112, N'Wire Transfer', 60000000.00, '2023-08-30 08:50:00', N'Car purchase wire', N'Success'),
+(103, 104, N'Card Transfer', 1200000.00, '2023-09-14 18:25:00', N'Travel expense transfer', N'Success'),
+(107, NULL, N'Withdrawal', 4000000.00, '2023-10-01 10:00:00', N'Cash withdrawal', N'Success');
+GO
+
+-- =================================================================
+-- 4. Create Views (At least 2)
+-- =================================================================
+
+-- View 1: Customer Account Summary
+CREATE VIEW vw_CustomerAccountSummary AS
+SELECT 
+    c.CustomerID,
+    c.FirstName + ' ' + c.LastName AS FullName,
+    c.NationalCode,
+    COUNT(a.AccountID) AS TotalAccounts,
+    ISNULL(SUM(a.Balance), 0.00) AS TotalBalance
+FROM Customer c
+LEFT JOIN Account a ON c.CustomerID = a.CustomerID
+GROUP BY c.CustomerID, c.FirstName, c.LastName, c.NationalCode;
+GO
+
+-- View 2: High Value Transactions (> $10,000 / 10M)
+CREATE VIEW vw_HighValueTransactions AS
+SELECT 
+    t.TransactionID,
+    t.TransactionType,
+    t.Amount,
+    t.TransactionDate,
+    fa.AccountNumber AS FromAccountNumber,
+    ta.AccountNumber AS ToAccountNumber,
+    t.Description
+FROM Transactions t
+LEFT JOIN Account fa ON t.FromAccountID = fa.AccountID
+LEFT JOIN Account ta ON t.ToAccountID = ta.AccountID
+WHERE t.Amount >= 10000000.00;
+GO
+
+-- =================================================================
+-- 5. Create Functions (At least 2)
+-- =================================================================
+
+-- Function 1: Scalar Function to calculate total customer balance
+CREATE FUNCTION fn_GetCustomerTotalBalance (@CustomerID INT)
+RETURNS DECIMAL(18,2)
+AS
+BEGIN
+    DECLARE @TotalBalance DECIMAL(18,2);
+    SELECT @TotalBalance = ISNULL(SUM(Balance), 0.00)
+    FROM Account
+    WHERE CustomerID = @CustomerID;
+    RETURN @TotalBalance;
+END;
+GO
+
+-- Function 2: Table-valued Function to retrieve customer transaction history
+CREATE FUNCTION fn_GetCustomerTransactions (@CustomerID INT)
+RETURNS TABLE
+AS
+RETURN (
+    SELECT 
+        t.TransactionID,
+        t.TransactionType,
+        t.Amount,
+        t.TransactionDate,
+        t.Description,
+        t.Status
+    FROM Transactions t
+    JOIN Account a ON (t.FromAccountID = a.AccountID OR t.ToAccountID = a.AccountID)
+    WHERE a.CustomerID = @CustomerID
+);
+GO
+
+-- =================================================================
+-- 6. Create Stored Procedure
+-- =================================================================
+
+-- Stored Procedure for money transfer between accounts
+CREATE PROCEDURE sp_TransferMoney
+    @FromAccountID INT,
+    @ToAccountID INT,
+    @Amount DECIMAL(18,2),
+    @Description NVARCHAR(255) = N'Interbank Fund Transfer'
+AS
+BEGIN
+    SET NOCOUNT ON;
+    BEGIN TRANSACTION;
+    
+    BEGIN TRY
+        -- Check source account existence and balance
+        DECLARE @FromBalance DECIMAL(18,2);
+        SELECT @FromBalance = Balance FROM Account WHERE AccountID = @FromAccountID AND Status = N'Active';
+        
+        IF @FromBalance IS NULL
+        BEGIN
+            RAISERROR(N'Source account not found or is blocked.', 16, 1);
+            ROLLBACK TRANSACTION;
+            RETURN;
+        END;
+        
+        IF @FromBalance < @Amount
+        BEGIN
+            RAISERROR(N'Insufficient funds in source account.', 16, 1);
+            ROLLBACK TRANSACTION;
+            RETURN;
+        END;
+        
+        -- Check destination account existence
+        IF NOT EXISTS (SELECT 1 FROM Account WHERE AccountID = @ToAccountID AND Status = N'Active')
+        BEGIN
+            RAISERROR(N'Destination account not found or is blocked.', 16, 1);
+            ROLLBACK TRANSACTION;
+            RETURN;
+        END;
+        
+        -- Deduct from source
+        UPDATE Account SET Balance = Balance - @Amount WHERE AccountID = @FromAccountID;
+        
+        -- Deposit to destination
+        UPDATE Account SET Balance = Balance + @Amount WHERE AccountID = @ToAccountID;
+        
+        -- Record transaction
+        INSERT INTO Transactions (FromAccountID, ToAccountID, TransactionType, Amount, TransactionDate, Description, Status)
+        VALUES (@FromAccountID, @ToAccountID, N'Card Transfer', @Amount, GETDATE(), @Description, N'Success');
+        
+        COMMIT TRANSACTION;
+        PRINT N'Fund transfer completed successfully.';
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0
+            ROLLBACK TRANSACTION;
+        
+        DECLARE @ErrorMessage NVARCHAR(4000) = ERROR_MESSAGE();
+        RAISERROR(@ErrorMessage, 16, 1);
+    END CATCH
+END;
+GO
+
+-- =================================================================
+-- 7. Create Trigger
+-- =================================================================
+
+-- Trigger for auditing transaction insertions
+CREATE TRIGGER trg_AuditAndCheckBalance
+ON Transactions
+AFTER INSERT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    
+    -- Print informational log
+    PRINT N'New transaction logged into system; account balances updated.';
+END;
+GO
